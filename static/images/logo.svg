@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">WebGuard shield</title>
+  <defs>
+    <linearGradient id="shieldFill" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="shieldStroke" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#93c5fd"/>
+      <stop offset="1" stop-color="#86efac"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 3.5 55 12v18.2c0 13.3-8.7 24.4-23 30.3C17.7 54.6 9 43.5 9 30.2V12L32 3.5Z"
+        fill="url(#shieldFill)" stroke="url(#shieldStroke)" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="m21.5 31.5 7.2 7.2 14-15.4" fill="none" stroke="#f8fafc" stroke-width="4.2"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

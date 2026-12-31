@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}WebGuard - Scan History{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <span class="section-kicker">Saved locally in SQLite</span>
+        <h1 class="page-title">Scan history</h1>
+        <p class="text-secondary mb-0">Open a previous report or delete a scan you no longer need.</p>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('index') }}">New scan</a>
+</div>
+
+{% if scans %}
+<div class="table-panel">
+    <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle wg-table mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Website</th>
+                    <th scope="col">Scan date</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Grade</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for scan in scans %}
+                <tr>
+                    <td class="text-secondary">{{ scan.id }}</td>
+                    <td>
+                        <a class="history-url text-break" href="{{ url_for('dashboard', scan_id=scan.id) }}"
+                           title="{{ scan.target_url }}">{{ scan.target_url }}</a>
+                    </td>
+                    <td class="text-nowrap text-secondary">{{ scan.scan_date }}</td>
+                    <td>
+                        <span class="history-score {{ scan.security_score|score_class }}">
+                            {% if scan.security_score is not none %}{{ "%.1f"|format(scan.security_score) }}{% else %}N/A{% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="grade-chip">{{ scan.display_grade }}</span>
+                    </td>
+                    <td>
+                        <span class="status-badge {{ scan.scan_status|lower == 'complete' and 'pass' or 'warn' }}">
+                            {{ scan.scan_status }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="d-flex justify-content-end align-items-center gap-2">
+                            <a class="btn btn-sm btn-outline-light" href="{{ url_for('dashboard', scan_id=scan.id) }}">View report</a>
+                            <form method="post" action="{{ url_for('delete_history', scan_id=scan.id) }}"
+                                  class="d-inline" data-confirm-delete>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty-state">
+    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="64" height="64">
+    <h2>No scans yet</h2>
+    <p>Run your first passive assessment to create a saved report.</p>
+    <a class="btn btn-primary" href="{{ url_for('index') }}">Scan a website</a>
+</div>
+{% endif %}
+
+<div class="disclaimer-box mt-4">
+    <strong>Reminder.</strong> {{ disclaimer }}
+</div>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}WebGuard - Scan #{{ scan.id }}{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+{% set grade_meanings = {'A': 'Excellent', 'B': 'Good', 'C': 'Moderate', 'D': 'Needs Improvement', 'F': 'Poor'} %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <a class="back-link" href="{{ url_for('history') }}">
+            <span aria-hidden="true">&larr;</span> Back to scan history
+        </a>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+            <h1 class="page-title mb-0">Security dashboard</h1>
+            <span class="status-badge {{ scan.scan_status|lower == 'complete' and 'pass' or 'warn' }}">
+                {{ scan.scan_status }}
+            </span>
+        </div>
+        <p class="scan-target mt-2 mb-1">{{ scan.target_url }}</p>
+        <p class="text-secondary small mb-0">Scan #{{ scan.id }} &middot; {{ scan.scan_date }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-light wg-download" href="{{ url_for('download_pdf', scan_id=scan.id) }}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"></path>
+            </svg>
+            PDF report
+        </a>
+        <a class="btn btn-outline-light wg-download" href="{{ url_for('download_csv', scan_id=scan.id) }}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"></path>
+            </svg>
+            CSV report
+        </a>
+    </div>
+</div>
+
+{% if not is_complete %}
+<div class="alert alert-warning wg-alert mb-4" role="alert">
+    <strong>Incomplete assessment.</strong>
+    {{ "%.1f"|format(coverage) }}% of the checks were assessed. Because coverage is below 70%,
+    the numeric score is provisional and a letter grade is not shown. This is not a pass or fail result.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <section class="metric-card h-100 score-card">
+            <span class="metric-label">Overall security score</span>
+            <div class="score-line">
+                <span class="score-value {{ scan.security_score|score_class }}">
+                    {% if scan.security_score is not none %}{{ "%.1f"|format(scan.security_score) }}{% else %}N/A{% endif %}
+                </span>
+                <span class="score-max">/ 100</span>
+            </div>
+            <div class="grade-line">
+                <span class="grade-label">Grade</span>
+                <span class="grade-value">{{ grade_display }}</span>
+                {% if is_complete %}
+                    <span class="text-secondary small">{{ grade_meanings.get(scan.security_grade, '') }}</span>
+                {% endif %}
+            </div>
+            <div class="coverage-block">
+                <div class="d-flex justify-content-between small">
+                    <span class="text-secondary">Assessment coverage</span>
+                    <strong>{{ "%.1f"|format(coverage) }}%</strong>
+                </div>
+                <div class="progress wg-progress" role="progressbar"
+                     aria-label="Assessment coverage"
+                     aria-valuenow="{{ coverage }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar {{ coverage >= 70 and 'bg-success' or 'bg-warning' }}"
+                         style="width: {{ coverage }}%"></div>
+                </div>
+                <p class="small text-secondary mb-0 mt-2">
+                    Not Assessed checks never earn passing points.
+                </p>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-md-4">
+        <section class="metric-card h-100 chart-card">
+            <span class="metric-label">Checks by status</span>
+            <div class="chart-wrap">
+                <canvas id="findings-chart"
+                        data-chart="{{ chart_data|tojson|forceescape }}"
+                        aria-label="Doughnut chart of passed, failed, warning, and not assessed checks"
+                        role="img"></canvas>
+            </div>
+            <p class="small text-secondary text-center mb-0">{{ counts.total }} checks in this assessment</p>
+        </section>
+    </div>
+
+    <div class="col-md-4">
+        <section class="metric-card h-100 counts-card">
+            <span class="metric-label">Assessment summary</span>
+            <dl class="count-list">
+                <div><dt>Total checks</dt><dd>{{ counts.total }}</dd></div>
+                <div><dt><span class="status-dot pass"></span>Passed</dt><dd class="pass-text">{{ counts.Passed }}</dd></div>
+                <div><dt><span class="status-dot fail"></span>Failed</dt><dd class="fail-text">{{ counts.Failed }}</dd></div>
+                <div><dt><span class="status-dot warn"></span>Warning</dt><dd class="warn-text">{{ counts.Warning }}</dd></div>
+                <div><dt><span class="status-dot na"></span>Not Assessed</dt><dd>{{ counts['Not Assessed'] }}</dd></div>
+            </dl>
+            <div class="summary-note">
+                {% if is_complete %}
+                    The weighted score is based on HTTPS/TLS (30), headers (40), cookies (15),
+                    and information disclosure (15).
+                {% else %}
+                    Treat this score as provisional until the missing checks can be completed.
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="alert wg-score-note mb-4" role="note">
+    <strong>How to read this result:</strong>
+    a high score means the basic passive checks passed at scan time; it is not proof that the
+    site is secure or free of vulnerabilities. Results can change as servers, certificates, and
+    configurations change.
+</div>
+
+<section class="mb-4">
+    <div class="section-heading">
+        <div>
+            <span class="section-kicker">Module results</span>
+            <h2>Individual scanner outcomes</h2>
+        </div>
+        <p class="section-note">URL safety/SSRF validation runs before these scored checks.
+            One failed module never stops the other independent checks.</p>
+    </div>
+    <div class="row g-3">
+        {% for group in module_groups %}
+        <div class="col-sm-6 col-xl-4">
+            <article class="module-card">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <h3>{{ group.name }}</h3>
+                    <span class="status-badge {{ group.status|status_class }}">{{ group.status }}</span>
+                </div>
+                <div class="module-counts">
+                    <span><strong>{{ group.counts.Passed }}</strong> passed</span>
+                    <span><strong>{{ group.counts.Failed }}</strong> failed</span>
+                    <span><strong>{{ group.counts.Warning }}</strong> warning</span>
+                    <span><strong>{{ group.counts['Not Assessed'] }}</strong> N/A</span>
+                </div>
+                {% for finding in group.findings %}
+                <div class="module-check-line">
+                    <span class="status-dot {{ finding.status|status_class }}"></span>
+                    <span class="text-truncate">{{ finding.check_name }}</span>
+                    <span class="small text-secondary text-nowrap">{{ finding.status }}</span>
+                </div>
+                {% endfor %}
+            </article>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="findings-section">
+    <div class="section-heading">
+        <div>
+            <span class="section-kicker">Detailed findings</span>
+            <h2>Explanations and recommendations</h2>
+        </div>
+        <p class="section-note">{{ findings|length }} finding(s) from this scan.</p>
+    </div>
+
+    {% if findings %}
+    <div class="row g-3">
+        {% for finding in findings %}
+        <div class="col-lg-6">
+            <article class="finding-card">
+                <div class="finding-head">
+                    <div>
+                        <div class="finding-module">{{ finding.module_name }}</div>
+                        <h3>{{ finding.check_name }}</h3>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 justify-content-end">
+                        <span class="status-badge {{ finding.status|status_class }}">{{ finding.status }}</span>
+                        <span class="severity-badge {{ finding.severity|severity_class }}">{{ finding.severity }}</span>
+                    </div>
+                </div>
+                <p class="finding-description">{{ finding.description }}</p>
+                <div class="recommendation">
+                    <span>Recommendation</span>
+                    <p>{{ finding.recommendation }}</p>
+                </div>
+            </article>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="info-panel">
+        <p class="mb-0">No findings were stored for this scan.</p>
+    </div>
+    {% endif %}
+</section>
+
+<div class="disclaimer-box mt-4">
+    <strong>Disclaimer.</strong> {{ disclaimer }}
+    WebGuard performs passive checks only and is not a replacement for a professional security audit.
+</div>
+{% endblock %}
